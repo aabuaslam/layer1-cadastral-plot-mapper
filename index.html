@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layer 1 — Cadastral Plot Mapper</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>
+        :root {
+            --bg-color: #0f1117;
+            --card-bg: #1a1d26;
+            --text-primary: #ffffff;
+            --text-secondary: #9da3ae;
+            --accent-primary: #00d4b4;
+            /* Teal */
+            --border-color: #2d323e;
+            --terminal-bg: #050608;
+            --terminal-text: #00ff41;
+
+            /* Plot Colors */
+            --color-amber: #f5a623;
+            --color-teal: #00d4b4;
+            --color-coral: #ff6b6b;
+            --color-lime: #a8e063;
+            --color-violet: #c77dff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Layout */
+        .left-panel {
+            width: 40%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px border-color solid;
+            padding: 24px;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .right-panel {
+            width: 60%;
+            height: 100vh;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background: #0b0d12;
+        }
+
+        /* Typography & Headings */
+        h1 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Form Elements */
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 12px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        textarea {
+            height: 180px;
+            resize: none;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        button {
+            width: 100%;
+            background: var(--accent-primary);
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            padding: 14px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+        }
+
+        button:hover {
+            filter: brightness(1.1);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background: var(--border-color);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+        }
+
+        /* Progress Log */
+        .terminal {
+            background: var(--terminal-bg);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--terminal-text);
+            height: 150px;
+            overflow-y: auto;
+            margin-bottom: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+        }
+
+        .log-success {
+            color: var(--terminal-text);
+        }
+
+        .log-info {
+            color: #5bc0de;
+        }
+
+        .log-error {
+            color: #ff6b6b;
+        }
+
+        .log-warn {
+            color: #f5a623;
+        }
+
+        /* Results List */
+        .results-container {
+            flex: 1;
+        }
+
+        .plot-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border-left: 4px solid var(--accent-primary);
+            position: relative;
+        }
+
+        .plot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .plot-title {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .plot-status-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+            font-weight: 700;
+        }
+
+        .plot-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            font-size: 12px;
+        }
+
+        .plot-item label {
+            margin-bottom: 2px;
+            font-size: 10px;
+        }
+
+        .plot-item span {
+            display: block;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .verify-btn {
+            margin-top: 12px;
+            padding: 8px;
+            font-size: 12px;
+            background: transparent;
+            border: 1px solid var(--accent-primary);
+            color: var(--accent-primary);
+        }
+
+        .verify-btn:hover {
+            background: rgba(0, 212, 180, 0.1);
+        }
+
+        /* Leaflet Overrides */
+        .leaflet-container {
+            background: #0b0d12 !important;
+        }
+
+        .custom-div-icon {
+            background: white;
+            border: 2px solid black;
+            border-radius: 50%;
+            text-align: center;
+            font-weight: bold;
+            line-height: 20px;
+        }
+
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: var(--card-bg);
+            color: white;
+            border-radius: 8px;
+            font-family: 'DM Sans', sans-serif;
+        }
+
+        .custom-popup .leaflet-popup-tip {
+            background: var(--card-bg);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        /* Sample text styling */
+        textarea::placeholder {
+            color: #4b5563;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="left-panel">
+        <h1>Layer 1 — Cadastral Plot Mapper <small style="font-size: 0.5em; opacity: 0.5;">v1.5 (JSONP Fix)</small></h1>
+
+        <div class="input-group">
+            <label for="apiKey">Gemini API Key</label>
+            <input type="password" id="apiKey" value="AIzaSyApzHxRDDsMDm7a7IVDykz0BR3UCOOSkTY" placeholder="AIzaSy...">
+        </div>
+
+        <div class="input-group">
+            <label for="pastedText">Paste text from Kaveri Form 17 here</label>
+            <textarea id="pastedText" placeholder="Pasted text will appear here..."></textarea>
+        </div>
+
+        <button id="extractBtn">Extract & Map All Plots</button>
+
+        <div style="margin-top: 24px;">
+            <h2>Processing Log</h2>
+            <div id="terminal" class="terminal"></div>
+        </div>
+
+        <div class="results-container">
+            <h2>Extracted Plots</h2>
+            <div id="plotList"></div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div id="map"></div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/h3-js/dist/h3-js.umd.js"></script>
+
+    <script>
+        // Sample Text from User Request
+        const sampleText = `FORM NO. 17
+Form of Index No. II Sub Registrar Office of Bangalore Rural District
+for the Period of 01-11-2025 - 22-04-2026
+
+Amanipalana kere | Agreement of Sale of Immovable Property (Possession not given) - Rs 72,00,000.00 | 15/1 | 1 Acre 0 Gunta | Doddaballapura | 02-11-2025 | 03-11-2025 | DBP-1-09986-20 25-26
+Amanipalana kere | Sale - Rs 17,00,000.00 | 29/12 | 0 Acre 9 Gunta | Doddaballapura | 06-12-2025 | 06-12-2025 | DBP-1-11779-20 25-26
+Amanipalana kere | Agreement of Sale of Immovable Property (Possession not given) - Rs 36,00,000.00 | 45/1 | 0 Acre 30 Gunta | Doddaballapura | 08-12-2025 | 09-12-2025 | DBP-1-11879-20 25-26
+Amanipalana kere | Power of Attorney - Rs 36,00,000.00 | 45/1 | 0 Acre 30 Gunta | Doddaballapura | 08-12-2025 | 09-12-2025 | DBP-4-01145-20 25-26
+Amanipalana kere | Partition deed - Rs 0.00 | 40/2 | 0 Acre 19 Gunta | Doddaballapura | 09-12-2025 | 11-12-2025 | DBP-1-12021-20 25-26`;
+
+        document.getElementById('pastedText').value = sampleText;
+
+        // MAP Initialization
+        const map = L.map('map', {
+            zoomControl: false
+        }).setView([13.2923, 77.5432], 13); // Default view over Doddaballapura area
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // State Management
+        let plots = [];
+        const plotColors = ['#f5a623', '#00d4b4', '#ff6b6b', '#a8e063', '#c77dff'];
+        let villageCache = {};
+
+        // UI Helpers
+        function log(message, type = 'info') {
+            const terminal = document.getElementById('terminal');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const prefix = type === 'success' ? '[✓]' : type === 'error' ? '[✗]' : '[→]';
+            entry.textContent = `${prefix} ${message}`;
+            terminal.appendChild(entry);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        // Pipeline Helpers
+        function fetchJSONP(url) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'jsonp_callback_' + Math.round(100000 * Math.random());
+                window[callbackName] = function (data) {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    resolve(data);
+                };
+                const script = document.createElement('script');
+                script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + callbackName;
+                script.onerror = (e) => reject(new Error(`JSONP load failed for ${url}`));
+                document.body.appendChild(script);
+            });
+        }
+
+        function fuzzyMatch(kaveriName, kgisName) {
+            const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const k = clean(kaveriName);
+            const g = clean(kgisName);
+            if (k === g) return 1;
+            if (k.includes(g) || g.includes(k)) return 0.9;
+
+            // Simple Jaro-Winkler like similarity or Levenshtein
+            const longer = k.length > g.length ? k : g;
+            const shorter = k.length > g.length ? g : k;
+            if (longer.length === 0) return 1.0;
+            const score = (longer.length - levenshtein(longer, shorter)) / longer.length;
+            return score;
+        }
+
+        function levenshtein(a, b) {
+            const matrix = [];
+            for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+            for (let j = 0; j <= a.length; j++) matrix[0][j] = [j];
+            for (let i = 1; i <= b.length; i++) {
+                for (let j = 1; j <= a.length; j++) {
+                    if (b.charAt(i - 1) === a.charAt(j - 1)) matrix[i][j] = matrix[i - 1][j - 1];
+                    else matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
+                }
+            }
+            return matrix[b.length][a.length];
+        }
+
+        async function callGemini(apiKey, text) {
+            const prompt = `You are extracting property transaction records from a Karnataka Kaveri Form 17 document. Extract every transaction row you can find in the text below.
+
+For each row return a JSON array where each element has exactly these fields:
+{
+  "village": string,
+  "survey_no": number,
+  "hissa_no": string,
+  "area_guntas": number,
+  "area_acres": number,
+  "transaction_type": string,
+  "value_inr": number,
+  "execution_date": string (YYYY-MM-DD),
+  "registration_date": string (YYYY-MM-DD),
+  "serial_no": string,
+  "sro": string
+}
+
+Rules:
+- area_guntas: extract only the gunta portion (e.g. '0 Acre 30 Gunta' = 30)
+- area_acres: extract only the acre portion (e.g. '1 Acre 0 Gunta' = 1)
+- value_inr: extract the number only, no symbols (e.g. 3600000)
+- If a field is not found, use null
+- Return ONLY the JSON array, no explanation, no markdown
+
+TEXT:
+${text}`;
+
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [{ text: prompt }]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json"
+                    }
+                })
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error?.message || 'Gemini API failed');
+            }
+
+            const data = await response.json();
+            const textResponse = data.candidates[0].content.parts[0].text;
+            return JSON.parse(textResponse);
+        }
+
+        const districtNormalizer = {
+            "Bangalore Rural": "Bengaluru (Rural)",
+            "Bangalore Urban": "Bengaluru (Urban)",
+            "Bangalore": "Bengaluru (Urban)",
+            "Bengaluru Rural": "Bengaluru (Rural)",
+            "Bengaluru Urban": "Bengaluru (Urban)",
+            "Mysore": "Mysuru",
+            "Belgaum": "Belagavi",
+            "Gulbarga": "Kalaburagi",
+            "Bellary": "Ballari",
+            "Shimoga": "Shivamogga",
+            "Tumkur": "Tumakuru",
+            "Hassan": "Hassan",
+            "Mandya": "Mandya"
+        };
+
+        async function getDistrictCode(districtName) {
+            // Normalise the name first
+            let normalisedName = districtNormalizer[districtName] || districtName;
+            // Use MapServer Layer 1 (District) which is on port 443 and usually supports CORS
+            const where = `KGISDistrictName='${normalisedName.toUpperCase()}'`;
+            const url = `https://kgis.ksrsac.in/kgismaps/rest/services/CadastralData_Admin/Dynamic_CadastralData_Admin/MapServer/1/query?where=${encodeURIComponent(where)}&outFields=KGISDistrictCode&f=json&returnGeometry=false`;
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                return data.features?.[0]?.attributes?.KGISDistrictCode;
+            } catch (e) {
+                console.error('District Fetch Error:', e);
+                throw new Error(`Failed to fetch district code: ${url}`);
+            }
+        }
+
+        async function getTalukCode(sroName) {
+            // MapServer Layer 2 (Taluk)
+            // SRO names might needs a bit of fuzzy matching or cleanup
+            const url = `https://kgis.ksrsac.in/kgismaps/rest/services/CadastralData_Admin/Dynamic_CadastralData_Admin/MapServer/2/query?where=KGISTalukName+LIKE+'${encodeURIComponent(sroName)}%25'&outFields=KGISTalukCode&f=json&returnGeometry=false`;
+            try {
+                const data = await fetchJSONP(url);
+                return data.features?.[0]?.attributes?.KGISTalukCode;
+            } catch (e) {
+                console.error('Taluk JSONP Error:', e);
+                throw new Error(`Failed to fetch taluk code (JSONP): ${url}`);
+            }
+        }
+
+        async function getVillageInfo(districtCode, talukCode, villageName) {
+            const last2 = talukCode.slice(-2);
+            const url = `https://kgis.ksrsac.in/kgismaps/rest/services/CadastralData_Admin/Dynamic_CadastralData_Admin/MapServer/4/query?where=Bhucode+LIKE+'${encodeURIComponent(districtCode + last2)}%25'&outFields=KGISVillageCode,KGISVillageName,LGD_VillageCode&f=json&returnGeometry=false`;
+            const data = await fetchJSONP(url);
+
+            let bestMatch = null;
+            let highestScore = 0;
+
+            if (data.features) {
+                for (const feature of data.features) {
+                    const kgisName = feature.attributes.KGISVillageName;
+                    const score = fuzzyMatch(villageName, kgisName);
+                    if (score > highestScore) {
+                        highestScore = score;
+                        bestMatch = feature.attributes;
+                    }
+                }
+            }
+
+            return { ...bestMatch, score: highestScore };
+        }
+
+        async function getPolygon(villageCode, surveyNo) {
+            const where = `KGISVillageCode='${villageCode}' AND surveynumberi=${surveyNo}`;
+            const url = `https://kgis.ksrsac.in/kgismaps/rest/services/CadastralData_Admin/Dynamic_CadastralData_Admin/MapServer/5/query?where=${encodeURIComponent(where)}&outFields=*&f=json&outSR=4326&returnGeometry=true`;
+            const data = await fetchJSONP(url);
+            return data.features?.[0];
+        }
+
+        function createPlotCard(plot, index, color, kgisData = null) {
+            const card = document.createElement('div');
+            card.className = 'plot-card';
+            card.style.borderLeftColor = color;
+
+            const areaDeed = `${plot.area_acres || 0}a ${plot.area_guntas || 0}g`;
+            const value = plot.value_inr ? `₹${plot.value_inr.toLocaleString()}` : 'N/A';
+
+            // Calculations
+            let stArea = kgisData?.attributes?.['SHAPE.STArea()'] || 0;
+            let kgisGuntas = (stArea / 101.17).toFixed(2);
+            let builtUpSqm = (plot.area_guntas + (plot.area_acres * 40)) * 101.17;
+            let tonnage = ((builtUpSqm * 2.5 * 10.764 * 0.65) / 1000).toFixed(2);
+
+            let centroidLat = 'N/A', centroidLon = 'N/A', h3Tile = 'N/A';
+            if (kgisData?.geometry?.rings) {
+                const points = kgisData.geometry.rings[0];
+                centroidLon = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+                centroidLat = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+                h3Tile = h3.latLngToCell(centroidLat, centroidLon, 8);
+            }
+
+            const goldenKey = `${kgisData?.attributes?.Bhucode || '??'}-${kgisData?.attributes?.KGISVillageCode || '??'}-${plot.survey_no}-${plot.hissa_no}`;
+
+            card.innerHTML = `
+                <div class="plot-header">
+                    <span class="plot-title">Plot #${index + 1} — ${color === '#ccc' ? 'Not Found' : color}</span>
+                    ${kgisData?.score < 0.7 ? '<span class="plot-status-badge">⚠ Verify Village</span>' : ''}
+                </div>
+                <div class="plot-grid">
+                    <div class="plot-item"><label>Golden Key</label><span>${goldenKey}</span></div>
+                    <div class="plot-item"><label>Village (KGIS)</label><span>${kgisData?.KGISVillageName || 'Not matched'}</span></div>
+                    <div class="plot-item"><label>Survey / Hissa</label><span>${plot.survey_no} / ${plot.hissa_no}</span></div>
+                    <div class="plot-item"><label>Type / Date</label><span>${plot.transaction_type} (${plot.registration_date})</span></div>
+                    <div class="plot-item"><label>Area (Deed)</label><span>${areaDeed}</span></div>
+                    <div class="plot-item"><label>Value</label><span>${value}</span></div>
+                    <div class="plot-item"><label>Centroid</label><span>${typeof centroidLat === 'number' ? centroidLat.toFixed(5) + ', ' + centroidLon.toFixed(5) : 'N/A'}</span></div>
+                    <div class="plot-item"><label>H3 Index (R8)</label><span>${h3Tile}</span></div>
+                    <div class="plot-item"><label>Steel Tonnage</label><span>${tonnage} T</span></div>
+                    <div class="plot-item"><label>ULPIN</label><span>${kgisData?.attributes?.ULPIN || 'N/A'}</span></div>
+                </div>
+                ${kgisData ? `<button class="verify-btn" onclick="flyToPlot(${centroidLat}, ${centroidLon}, ${index})">Verify on map</button>` : ''}
+            `;
+            return card;
+        }
+
+        window.flyToPlot = (lat, lon, index) => {
+            map.flyTo([lat, lon], 18);
+        };
+
+        // Extraction Event Listener Update
+        document.getElementById('extractBtn').addEventListener('click', async () => {
+            const apiKey = document.getElementById('apiKey').value;
+            const text = document.getElementById('pastedText').value;
+
+            if (!apiKey) {
+                alert('Please enter your Gemini API Key');
+                return;
+            }
+
+            document.getElementById('extractBtn').disabled = true;
+            document.getElementById('terminal').innerHTML = '';
+            document.getElementById('plotList').innerHTML = '';
+
+            try {
+                // 1. EXTRACT FROM GEMINI
+                log('Calling Gemini API for extraction...');
+                const extractedPlots = await callGemini(apiKey, text);
+                log(`Extracted ${extractedPlots.length} plots from text`, 'success');
+
+                // 2. DETECT DISTRICT
+                let districtName = "Bengaluru (Rural)";
+                if (text.includes("Bangalore Rural") || text.includes("Bengaluru (Rural)")) districtName = "Bangalore Rural";
+                else if (text.includes("Bangalore Urban") || text.includes("Bengaluru (Urban)")) districtName = "Bangalore Urban";
+
+                log(`District detected: ${districtName}`);
+                const districtCode = await getDistrictCode(districtName);
+                log(`District code: ${districtCode}`, 'success');
+
+                const plotGroups = [];
+                const bounds = L.latLngBounds();
+
+                for (let i = 0; i < extractedPlots.length; i++) {
+                    const plot = extractedPlots[i];
+                    const color = plotColors[i % plotColors.length];
+
+                    try {
+                        log(`Processing Plot #${i + 1}: Survey ${plot.survey_no} in ${plot.village}...`);
+
+                        // Pipeline Steps 2-4
+                        let talukCode = await getTalukCode(plot.sro);
+                        let villageInfo = await getVillageInfo(districtCode, talukCode, plot.village);
+
+                        if (villageInfo.KGISVillageCode) {
+                            log(`Village matched: ${villageInfo.KGISVillageName} (${villageInfo.KGISVillageCode})`, 'success');
+                            let polygonData = await getPolygon(villageInfo.KGISVillageCode, plot.survey_no);
+
+                            if (polygonData) {
+                                log(`Polygon found: ${polygonData.geometry.rings[0].length} vertices`, 'success');
+
+                                // Draw on Map
+                                const latLons = polygonData.geometry.rings[0].map(p => [p[1], p[0]]);
+                                const poly = L.polygon(latLons, {
+                                    color: color,
+                                    fillOpacity: 0.5,
+                                    weight: 2
+                                }).addTo(map);
+
+                                // Centroid for Marker
+                                const centroidLon = polygonData.geometry.rings[0].reduce((sum, p) => sum + p[0], 0) / polygonData.geometry.rings[0].length;
+                                const centroidLat = polygonData.geometry.rings[0].reduce((sum, p) => sum + p[1], 0) / polygonData.geometry.rings[0].length;
+
+                                const icon = L.divIcon({
+                                    className: 'custom-div-icon',
+                                    html: i + 1,
+                                    iconSize: [20, 20]
+                                });
+
+                                L.marker([centroidLat, centroidLon], { icon }).addTo(map)
+                                    .bindPopup(`
+                                        <div class="custom-popup">
+                                            <b>Survey No:</b> ${plot.survey_no}<br>
+                                            <b>Village:</b> ${plot.village}<br>
+                                            <b>Type:</b> ${plot.transaction_type}<br>
+                                            <b>Area:</b> ${plot.area_acres}a ${plot.area_guntas}g<br>
+                                            <b>Value:</b> ₹${plot.value_inr?.toLocaleString() || 0}
+                                        </div>
+                                    `);
+
+                                bounds.extend(latLons);
+
+                                // Add to Results List
+                                document.getElementById('plotList').appendChild(createPlotCard(plot, i, color, { ...villageInfo, ...polygonData }));
+                            } else {
+                                log(`Polygon for Survey ${plot.survey_no} not found`, 'error');
+                                document.getElementById('plotList').appendChild(createPlotCard(plot, i, '#ccc', villageInfo));
+                            }
+                        } else {
+                            log(`Village ${plot.village} not found in KGIS`, 'error');
+                            document.getElementById('plotList').appendChild(createPlotCard(plot, i, '#ccc'));
+                        }
+
+                    } catch (err) {
+                        log(`Error processing plot ${i + 1}: ${err.message}`, 'error');
+                    }
+                }
+
+                if (bounds.isValid()) map.fitBounds(bounds, { padding: [50, 50] });
+
+            } catch (err) {
+                log(err.message, 'error');
+            } finally {
+                document.getElementById('extractBtn').disabled = false;
+            }
+        });
+
+
+    </script>
+</body>
+
+</html>
